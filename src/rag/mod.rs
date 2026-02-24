@@ -29,8 +29,11 @@ pub mod llm;
 pub mod model_metadata;
 pub mod providers;
 pub mod query_enhancer;
+pub mod reranker;
 pub mod result_verifier;
 pub mod search_engine;
+pub mod stores;
+pub mod vector_store;
 
 /// Embedding provider types
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -105,6 +108,75 @@ pub enum CodeSecurityLevel {
     Permissive,
 }
 
+/// Vector store backend selection
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub enum VectorStoreBackend {
+    #[default]
+    Local,
+    Vectorize,
+}
+
+/// Configuration for Cloudflare Vectorize
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VectorizeConfig {
+    pub account_id: String,
+    pub api_token: String,
+    pub index_name: String,
+    #[serde(default = "default_vectorize_metric")]
+    pub metric: String,
+}
+
+fn default_vectorize_metric() -> String {
+    "cosine".to_string()
+}
+
+impl Default for VectorizeConfig {
+    fn default() -> Self {
+        Self {
+            account_id: String::new(),
+            api_token: String::new(),
+            index_name: "manx-docs".to_string(),
+            metric: default_vectorize_metric(),
+        }
+    }
+}
+
+/// Reranking provider selection
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub enum RerankProvider {
+    #[default]
+    VoyageAI,
+}
+
+/// Configuration for result reranking
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RerankConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub provider: RerankProvider,
+    pub api_key: Option<String>,
+    #[serde(default = "default_rerank_model")]
+    pub model: String,
+    pub top_k: Option<usize>,
+}
+
+fn default_rerank_model() -> String {
+    "rerank-2.5".to_string()
+}
+
+impl Default for RerankConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider: RerankProvider::VoyageAI,
+            api_key: None,
+            model: default_rerank_model(),
+            top_k: None,
+        }
+    }
+}
+
 /// Configuration for smart search capabilities
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SmartSearchConfig {
@@ -143,7 +215,13 @@ pub struct RagConfig {
     pub code_security_level: CodeSecurityLevel,
     pub mask_secrets: bool,
     pub max_file_size_mb: u64,
+    #[serde(default)]
+    pub vector_store: VectorStoreBackend,
+    #[serde(default)]
+    pub vectorize: Option<VectorizeConfig>,
     pub embedding: EmbeddingConfig,
+    #[serde(default)]
+    pub rerank: RerankConfig,
     pub smart_search: SmartSearchConfig,
 }
 
@@ -159,7 +237,10 @@ impl Default for RagConfig {
             code_security_level: CodeSecurityLevel::Moderate,
             mask_secrets: true,    // Mask secrets by default
             max_file_size_mb: 100, // 100MB default limit
+            vector_store: VectorStoreBackend::Local,
+            vectorize: None,
             embedding: EmbeddingConfig::default(),
+            rerank: RerankConfig::default(),
             smart_search: SmartSearchConfig::default(),
         }
     }

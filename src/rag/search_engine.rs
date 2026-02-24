@@ -519,6 +519,8 @@ mod tests {
             code_security_level: CodeSecurityLevel::Moderate,
             mask_secrets: true,
             max_file_size_mb: 100,
+            vector_store: crate::rag::VectorStoreBackend::Local,
+            vectorize: None,
             embedding: EmbeddingConfig {
                 provider: EmbeddingProvider::Hash,
                 dimension: 384,
@@ -528,6 +530,7 @@ mod tests {
                 timeout_seconds: 30,
                 batch_size: 32,
             },
+            rerank: crate::rag::RerankConfig::default(),
             smart_search: SmartSearchConfig::default(),
         }
     }
