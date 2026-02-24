@@ -431,6 +431,13 @@ impl Config {
                 }
                 EmbeddingProvider::HuggingFace(model_name)
             },
+            _ if provider_str.starts_with("voyageai:") => {
+                let model_name = provider_str.strip_prefix("voyageai:").unwrap_or("").to_string();
+                if model_name.is_empty() {
+                    anyhow::bail!("VoyageAI provider requires model name: voyageai:model_name");
+                }
+                EmbeddingProvider::VoyageAI(model_name)
+            },
             _ if provider_str.starts_with("custom:") => {
                 let endpoint = provider_str.strip_prefix("custom:").unwrap_or("").to_string();
                 if endpoint.is_empty() {
@@ -439,7 +446,7 @@ impl Config {
                 EmbeddingProvider::Custom(endpoint)
             },
             _ => anyhow::bail!(
-                "Invalid embedding provider '{}'. Use: hash, onnx:model, ollama:model, openai:model, huggingface:model, custom:url",
+                "Invalid embedding provider '{}'. Use: hash, onnx:model, ollama:model, openai:model, huggingface:model, voyageai:model, custom:url",
                 provider_str
             ),
         };

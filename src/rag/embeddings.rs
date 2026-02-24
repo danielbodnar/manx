@@ -5,7 +5,7 @@
 //! Users can configure their preferred embedding method via `manx config --embedding-provider`.
 
 use crate::rag::providers::{
-    custom, hash, huggingface, ollama, onnx, openai, EmbeddingProvider as ProviderTrait,
+    custom, hash, huggingface, ollama, onnx, openai, voyageai, EmbeddingProvider as ProviderTrait,
 };
 use crate::rag::{EmbeddingConfig, EmbeddingProvider};
 use anyhow::{anyhow, Result};
@@ -81,6 +81,15 @@ impl EmbeddingModel {
                 let hf_provider =
                     huggingface::HuggingFaceProvider::new(api_key.clone(), model_name.clone());
                 Box::new(hf_provider)
+            }
+            EmbeddingProvider::VoyageAI(model_name) => {
+                log::info!("Connecting to VoyageAI model: {}", model_name);
+                let api_key = config.api_key.as_ref().ok_or_else(|| {
+                    anyhow!("VoyageAI API key required. Use 'manx config --embedding-api-key <key>'")
+                })?;
+                let voyageai_provider =
+                    voyageai::VoyageAiProvider::new(api_key.clone(), model_name.clone());
+                Box::new(voyageai_provider)
             }
             EmbeddingProvider::Custom(endpoint) => {
                 log::info!("Connecting to custom endpoint: {}", endpoint);

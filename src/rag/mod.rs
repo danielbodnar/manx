@@ -41,6 +41,7 @@ pub enum EmbeddingProvider {
     Ollama(String),      // Ollama model name
     OpenAI(String),      // OpenAI model name (requires API key)
     HuggingFace(String), // HuggingFace model name (requires API key)
+    VoyageAI(String),    // VoyageAI model name (requires API key)
     Custom(String),      // Custom endpoint URL
 }
 

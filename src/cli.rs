@@ -278,7 +278,7 @@ pub enum Commands {
         /// Add custom official documentation domain (format: domain.com)
         #[arg(long, value_name = "DOMAIN")]
         add_official_domain: Option<String>,
-        /// Set embedding provider for RAG system (hash, onnx:model, ollama:model, openai:model, huggingface:model, custom:url)
+        /// Set embedding provider for RAG system (hash, onnx:model, ollama:model, openai:model, huggingface:model, voyageai:model, custom:url)
         #[arg(long, value_name = "PROVIDER")]
         embedding_provider: Option<String>,
         /// Set embedding API key for API-based providers
@@ -383,6 +383,7 @@ pub enum Commands {
     ///   • ollama:model: Ollama API (requires Ollama server)
     ///   • openai:model: OpenAI embeddings API (requires API key)
     ///   • huggingface:model: HuggingFace embeddings API (requires API key)
+    ///   • voyageai:model: VoyageAI embeddings API (requires API key, e.g. voyage-code-3)
     ///   • custom:url: Custom endpoint API
     ///
     /// EXAMPLES:
@@ -390,6 +391,7 @@ pub enum Commands {
     ///   manx embedding set hash                   # Use hash-based (default)
     ///   manx embedding set onnx:all-MiniLM-L6-v2 # Use local ONNX model
     ///   manx embedding set ollama:nomic-embed-text # Use Ollama model
+    ///   manx embedding set voyageai:voyage-code-3  # Use VoyageAI code embeddings
     ///   manx embedding download all-MiniLM-L6-v2  # Download ONNX model
     ///   manx embedding test "sample query"        # Test current embedding setup
     Embedding {
@@ -445,7 +447,7 @@ pub enum SourceCommands {
 pub enum EmbeddingCommands {
     /// Show current embedding provider status and configuration
     Status,
-    /// Set embedding provider (hash, onnx:model, ollama:model, openai:model, huggingface:model, custom:url)
+    /// Set embedding provider (hash, onnx:model, ollama:model, openai:model, huggingface:model, voyageai:model, custom:url)
     Set {
         /// Provider specification
         #[arg(value_name = "PROVIDER")]

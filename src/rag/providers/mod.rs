@@ -6,6 +6,7 @@ pub mod huggingface;
 pub mod ollama;
 pub mod onnx;
 pub mod openai;
+pub mod voyageai;
 
 /// Trait for embedding providers
 #[async_trait::async_trait]
