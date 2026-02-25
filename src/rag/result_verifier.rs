@@ -10,7 +10,8 @@ use std::sync::Arc;
 use crate::rag::{
     llm::LlmClient,
     query_enhancer::{EnhancedQuery, QueryIntent},
-    RagSearchResult, SmartSearchConfig,
+    reranker::VoyageReranker,
+    RagSearchResult, RerankConfig, SmartSearchConfig,
 };
 
 /// Verified search result with confidence scoring
@@ -31,6 +32,7 @@ pub struct VerifiedResult {
 pub enum VerificationMethod {
     LlmBased,
     Statistical,
+    Rerank,
     #[allow(dead_code)]
     Keyword,
     #[allow(dead_code)]
@@ -40,13 +42,47 @@ pub enum VerificationMethod {
 /// Result verification system
 pub struct ResultVerifier {
     llm_client: Option<Arc<LlmClient>>,
+    reranker: Option<VoyageReranker>,
     config: SmartSearchConfig,
 }
 
 impl ResultVerifier {
     /// Create a new result verifier
     pub fn new(llm_client: Option<Arc<LlmClient>>, config: SmartSearchConfig) -> Self {
-        Self { llm_client, config }
+        Self {
+            llm_client,
+            reranker: None,
+            config,
+        }
+    }
+
+    /// Create a result verifier with optional reranker
+    pub fn new_with_reranker(
+        llm_client: Option<Arc<LlmClient>>,
+        config: SmartSearchConfig,
+        rerank_config: &RerankConfig,
+        embedding_api_key: Option<&str>,
+    ) -> Self {
+        let reranker = if rerank_config.enabled {
+            // Use rerank-specific API key, falling back to embedding API key
+            let api_key = rerank_config
+                .api_key
+                .as_deref()
+                .or(embedding_api_key);
+
+            api_key.map(|key| {
+                log::info!("Initializing VoyageAI reranker with model: {}", rerank_config.model);
+                VoyageReranker::new(key.to_string(), rerank_config.model.clone())
+            })
+        } else {
+            None
+        };
+
+        Self {
+            llm_client,
+            reranker,
+            config,
+        }
     }
 
     /// Verify and score search results based on query relevance
@@ -60,6 +96,11 @@ impl ResultVerifier {
             results.len(),
             query.original
         );
+
+        // If reranker is available, use it for batch reranking
+        if let Some(ref reranker) = self.reranker {
+            return self.verify_with_reranker(query, results, reranker).await;
+        }
 
         let mut verified_results = Vec::new();
 
@@ -88,6 +129,88 @@ impl ResultVerifier {
         );
 
         Ok(verified_results)
+    }
+
+    /// Batch-rerank all results using VoyageAI reranker
+    async fn verify_with_reranker(
+        &self,
+        query: &EnhancedQuery,
+        results: Vec<RagSearchResult>,
+        reranker: &VoyageReranker,
+    ) -> Result<Vec<VerifiedResult>> {
+        if results.is_empty() {
+            return Ok(vec![]);
+        }
+
+        log::info!("Reranking {} results with VoyageAI", results.len());
+
+        // Extract document texts for reranking
+        let documents: Vec<String> = results
+            .iter()
+            .map(|r| {
+                // Build a text representation including title and content
+                let mut text = String::new();
+                if let Some(ref title) = r.title {
+                    text.push_str(title);
+                    text.push_str(": ");
+                }
+                text.push_str(&r.content);
+                // Truncate to reasonable length for reranker
+                if text.len() > 4000 {
+                    text.truncate(4000);
+                }
+                text
+            })
+            .collect();
+
+        match reranker.rerank(&query.original, &documents, None).await {
+            Ok(ranked) => {
+                let mut verified_results = Vec::new();
+
+                for (original_idx, relevance_score) in ranked {
+                    if original_idx < results.len() {
+                        let result = results[original_idx].clone();
+
+                        if relevance_score >= self.config.min_confidence_score {
+                            verified_results.push(VerifiedResult {
+                                result,
+                                confidence_score: relevance_score,
+                                relevance_explanation: Some(format!(
+                                    "Reranked by VoyageAI (score: {:.4})",
+                                    relevance_score
+                                )),
+                                extracted_context: None,
+                                verification_method: VerificationMethod::Rerank,
+                            });
+                        }
+                    }
+                }
+
+                log::info!(
+                    "Reranking complete: {} results passed threshold",
+                    verified_results.len()
+                );
+
+                Ok(verified_results)
+            }
+            Err(e) => {
+                log::warn!("Reranking failed, falling back to statistical verification: {}", e);
+
+                // Fall back to per-result statistical verification
+                let mut verified_results = Vec::new();
+                for result in results {
+                    let verified = self.verify_with_fallback(query, result);
+                    if verified.confidence_score >= self.config.min_confidence_score {
+                        verified_results.push(verified);
+                    }
+                }
+                verified_results.sort_by(|a, b| {
+                    b.confidence_score.partial_cmp(&a.confidence_score).unwrap()
+                });
+
+                Ok(verified_results)
+            }
+        }
     }
 
     /// Verify a single search result

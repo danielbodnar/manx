@@ -48,9 +48,13 @@ impl SmartSearchEngine {
         let query_enhancer =
             QueryEnhancer::new(llm_client_arc.clone(), config.smart_search.clone());
 
-        // Create result verifier
-        let result_verifier =
-            ResultVerifier::new(llm_client_arc.clone(), config.smart_search.clone());
+        // Create result verifier (with optional reranker)
+        let result_verifier = ResultVerifier::new_with_reranker(
+            llm_client_arc.clone(),
+            config.smart_search.clone(),
+            &config.rerank,
+            config.embedding.api_key.as_deref(),
+        );
 
         Ok(Self {
             config,
