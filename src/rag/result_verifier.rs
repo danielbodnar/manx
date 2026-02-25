@@ -47,7 +47,8 @@ pub struct ResultVerifier {
 }
 
 impl ResultVerifier {
-    /// Create a new result verifier
+    /// Create a new result verifier (without reranker)
+    #[allow(dead_code)]
     pub fn new(llm_client: Option<Arc<LlmClient>>, config: SmartSearchConfig) -> Self {
         Self {
             llm_client,
