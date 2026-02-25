@@ -290,6 +290,24 @@ pub enum Commands {
         /// Set embedding dimension (default: 384)
         #[arg(long, value_name = "DIMENSION")]
         embedding_dimension: Option<usize>,
+        /// Set vector store backend (local, vectorize)
+        #[arg(long, value_name = "BACKEND")]
+        vector_store: Option<String>,
+        /// Set Cloudflare account ID for Vectorize
+        #[arg(long, value_name = "ACCOUNT_ID")]
+        vectorize_account_id: Option<String>,
+        /// Set Cloudflare API token for Vectorize
+        #[arg(long, value_name = "TOKEN")]
+        vectorize_api_token: Option<String>,
+        /// Set Vectorize index name (default: manx-docs)
+        #[arg(long, value_name = "NAME")]
+        vectorize_index_name: Option<String>,
+        /// Enable/disable result reranking (on, off)
+        #[arg(long, value_name = "MODE")]
+        rerank: Option<String>,
+        /// Set reranking API key (defaults to embedding API key)
+        #[arg(long, value_name = "API_KEY")]
+        rerank_api_key: Option<String>,
     },
 
     /// Index local documents or web URLs for RAG search

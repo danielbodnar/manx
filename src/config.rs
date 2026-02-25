@@ -188,6 +188,37 @@ impl Config {
             output.push_str(&format!("  Custom Endpoint: {}\n", endpoint));
         }
 
+        // Vector Store Settings
+        output.push_str(&format!(
+            "  Vector Store: {:?}\n",
+            self.rag.vector_store
+        ));
+        if let Some(ref vc) = self.rag.vectorize {
+            output.push_str(&format!("  Vectorize Index: {}\n", vc.index_name));
+            if !vc.account_id.is_empty() {
+                output.push_str(&format!(
+                    "  Vectorize Account: {}...{}\n",
+                    &vc.account_id[..4.min(vc.account_id.len())],
+                    &vc.account_id[vc.account_id.len().saturating_sub(4)..]
+                ));
+            }
+            if !vc.api_token.is_empty() {
+                output.push_str("  Vectorize Token: ****\n");
+            }
+        }
+
+        // Rerank Settings
+        output.push_str(&format!("  Reranking: {}\n", if self.rag.rerank.enabled { "Enabled" } else { "Disabled" }));
+        if self.rag.rerank.enabled {
+            output.push_str(&format!("  Rerank Provider: {:?}\n", self.rag.rerank.provider));
+            output.push_str(&format!("  Rerank Model: {}\n", self.rag.rerank.model));
+            if self.rag.rerank.api_key.is_some() {
+                output.push_str("  Rerank API Key: ****\n");
+            } else {
+                output.push_str("  Rerank API Key: (uses embedding API key)\n");
+            }
+        }
+
         // LLM Settings
         output.push_str("\nLLM Integration:\n");
         let llm_status = if self.has_llm_configured() {
@@ -454,6 +485,59 @@ impl Config {
         // Set provider (dimension will be detected on first use)
         self.rag.embedding.provider = provider;
 
+        self.save()
+    }
+
+    /// Set vector store backend (local or vectorize)
+    pub fn set_vector_store(&mut self, backend: &str) -> Result<()> {
+        use crate::rag::VectorStoreBackend;
+
+        match backend.to_lowercase().as_str() {
+            "local" => self.rag.vector_store = VectorStoreBackend::Local,
+            "vectorize" => self.rag.vector_store = VectorStoreBackend::Vectorize,
+            _ => anyhow::bail!(
+                "Invalid vector store '{}'. Use: local, vectorize",
+                backend
+            ),
+        }
+
+        self.save()
+    }
+
+    /// Set Vectorize account ID
+    pub fn set_vectorize_account_id(&mut self, account_id: String) -> Result<()> {
+        let config = self.rag.vectorize.get_or_insert_with(Default::default);
+        config.account_id = account_id;
+        self.save()
+    }
+
+    /// Set Vectorize API token
+    pub fn set_vectorize_api_token(&mut self, api_token: String) -> Result<()> {
+        let config = self.rag.vectorize.get_or_insert_with(Default::default);
+        config.api_token = api_token;
+        self.save()
+    }
+
+    /// Set Vectorize index name
+    pub fn set_vectorize_index_name(&mut self, index_name: String) -> Result<()> {
+        let config = self.rag.vectorize.get_or_insert_with(Default::default);
+        config.index_name = index_name;
+        self.save()
+    }
+
+    /// Set reranking enabled/disabled
+    pub fn set_rerank_enabled(&mut self, enabled: bool) -> Result<()> {
+        self.rag.rerank.enabled = enabled;
+        self.save()
+    }
+
+    /// Set reranking API key (falls back to embedding API key if None)
+    pub fn set_rerank_api_key(&mut self, key: String) -> Result<()> {
+        if key.is_empty() {
+            self.rag.rerank.api_key = None;
+        } else {
+            self.rag.rerank.api_key = Some(key);
+        }
         self.save()
     }
 

@@ -179,6 +179,12 @@ async fn run() -> Result<()> {
             embedding_api_key,
             embedding_model_path,
             embedding_dimension,
+            vector_store,
+            vectorize_account_id,
+            vectorize_api_token,
+            vectorize_index_name,
+            rerank,
+            rerank_api_key,
         }) => {
             if show {
                 println!("{}", config.display());
@@ -417,6 +423,58 @@ async fn run() -> Result<()> {
                             renderer.print_error(&e.to_string());
                         }
                     }
+                }
+
+                // Vector store configuration
+                if let Some(backend) = vector_store {
+                    match config.set_vector_store(&backend) {
+                        Ok(_) => {
+                            renderer.print_success(&format!("Vector store set to {}", backend));
+                            updated = true;
+                        }
+                        Err(e) => {
+                            renderer.print_error(&e.to_string());
+                        }
+                    }
+                }
+
+                if let Some(account_id) = vectorize_account_id {
+                    config.set_vectorize_account_id(account_id)?;
+                    renderer.print_success("Vectorize account ID updated");
+                    updated = true;
+                }
+
+                if let Some(token) = vectorize_api_token {
+                    config.set_vectorize_api_token(token)?;
+                    renderer.print_success("Vectorize API token updated");
+                    updated = true;
+                }
+
+                if let Some(name) = vectorize_index_name {
+                    config.set_vectorize_index_name(name.clone())?;
+                    renderer.print_success(&format!("Vectorize index name set to {}", name));
+                    updated = true;
+                }
+
+                // Rerank configuration
+                if let Some(rerank_mode) = rerank {
+                    let enabled = match rerank_mode.to_lowercase().as_str() {
+                        "on" | "true" | "yes" | "1" => true,
+                        "off" | "false" | "no" | "0" => false,
+                        _ => {
+                            renderer.print_error("Invalid rerank mode. Use: on, off");
+                            false
+                        }
+                    };
+                    config.set_rerank_enabled(enabled)?;
+                    renderer.print_success(&format!("Reranking {}", if enabled { "enabled" } else { "disabled" }));
+                    updated = true;
+                }
+
+                if let Some(key) = rerank_api_key {
+                    config.set_rerank_api_key(key)?;
+                    renderer.print_success("Rerank API key updated");
+                    updated = true;
                 }
 
                 if updated {
